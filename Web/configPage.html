@@ -1,0 +1,100 @@
+<div id="JellyfinWebshareConfigPage" data-role="page" class="page type-interior pluginConfigurationPage">
+  <div data-role="content">
+    <div class="content-primary">
+      <h2>Webshare Settings</h2>
+      <p>Configure the Webshare.cz account used by the plugin. Credentials are stored in the Jellyfin server plugin configuration.</p>
+      <form id="webshareConfigForm">
+        <div class="inputContainer">
+          <label class="inputLabel" for="webshareUsername">Webshare username or email</label>
+          <input id="webshareUsername" type="text" autocomplete="username" class="emby-input" />
+        </div>
+        <div class="inputContainer">
+          <label class="inputLabel" for="websharePassword">Webshare password</label>
+          <input id="websharePassword" type="password" autocomplete="new-password" class="emby-input" />
+        </div>
+        <label class="checkboxContainer">
+          <input id="webshareKeepLoggedIn" type="checkbox" is="emby-checkbox" />
+          <span>Keep the Webshare session alive</span>
+        </label>
+        <div class="inputContainer">
+          <label class="inputLabel" for="webshareDownloadPath">Download folder</label>
+          <input id="webshareDownloadPath" type="text" class="emby-input" />
+          <div class="fieldDescription">Add this folder to a Jellyfin library and allow the Jellyfin service user to write to it.</div>
+        </div>
+        <div class="inputContainer">
+          <label class="inputLabel" for="webshareRetentionDays">Retention days (0 keeps files forever)</label>
+          <input id="webshareRetentionDays" type="number" min="0" max="36500" class="emby-input" />
+        </div>
+        <div class="inputContainer">
+          <label class="inputLabel" for="webshareMaxConcurrentDownloads">Maximum concurrent downloads</label>
+          <input id="webshareMaxConcurrentDownloads" type="number" min="1" max="16" class="emby-input" />
+        </div>
+        <div class="buttons">
+          <button type="submit" is="emby-button" class="raised button-submit">Save</button>
+          <button id="webshareTest" type="button" is="emby-button" class="raised">Test Webshare login</button>
+        </div>
+        <div id="webshareConfigStatus" class="fieldDescription"></div>
+      </form>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const pluginId = '96f4e3b1-38bb-4a43-92d7-6c8c0b59b280';
+      const form = document.getElementById('webshareConfigForm');
+      const status = document.getElementById('webshareConfigStatus');
+      const byId = id => document.getElementById(id);
+
+      function showStatus(message, failed) {
+        status.textContent = message;
+        status.style.color = failed ? 'var(--errorColor)' : 'var(--theme-primary-color)';
+      }
+
+      function load() {
+        if (typeof ApiClient === 'undefined' || !ApiClient.getPluginConfiguration) {
+          window.setTimeout(load, 200);
+          return;
+        }
+        ApiClient.getPluginConfiguration(pluginId).then(config => {
+          byId('webshareUsername').value = config.Username || '';
+          byId('websharePassword').value = config.Password || '';
+          byId('webshareKeepLoggedIn').checked = config.KeepLoggedIn !== false;
+          byId('webshareDownloadPath').value = config.DownloadPath || '/var/lib/jellyfin/webshare-downloads';
+          byId('webshareRetentionDays').value = config.RetentionDays || 0;
+          byId('webshareMaxConcurrentDownloads').value = config.MaxConcurrentDownloads || 2;
+        }).catch(error => showStatus('Could not load configuration: ' + error, true));
+      }
+
+      function save() {
+        return ApiClient.getPluginConfiguration(pluginId).then(config => {
+          config.Username = byId('webshareUsername').value.trim();
+          config.Password = byId('websharePassword').value;
+          config.KeepLoggedIn = byId('webshareKeepLoggedIn').checked;
+          config.DownloadPath = byId('webshareDownloadPath').value.trim();
+          config.RetentionDays = Math.max(0, Math.min(36500, Number(byId('webshareRetentionDays').value) || 0));
+          config.MaxConcurrentDownloads = Math.max(1, Math.min(16, Number(byId('webshareMaxConcurrentDownloads').value) || 2));
+          return ApiClient.updatePluginConfiguration(pluginId, config);
+        });
+      }
+
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        save().then(() => showStatus('Settings saved.', false))
+          .catch(error => showStatus('Could not save settings: ' + error, true));
+      });
+
+      byId('webshareTest').addEventListener('click', () => {
+        showStatus('Saving settings and checking Webshare login…', false);
+        save().then(() => fetch(ApiClient.getUrl('/Webshare/api/test'), {
+          method: 'POST',
+          headers: { 'Authorization': 'MediaBrowser Token="' + ApiClient.accessToken() + '", Client="Jellyfin Webshare", Device="Dashboard", DeviceId="jellyfin-webshare-config", Version="0.1.0.0"' }
+        })).then(async response => {
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || response.statusText);
+          showStatus(result.message || 'Webshare login succeeded.', false);
+        }).catch(error => showStatus('Login check failed: ' + error.message, true));
+      });
+
+      load();
+    })();
+  </script>
+</div>

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Webshare · Jellyfin</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101010; color: #eee; }
+    body { margin: 0; padding: 1.4rem; }
+    main { max-width: 1100px; margin: auto; }
+    h1 { margin: 0 0 .35rem; }
+    .muted, #status { color: #b8b8b8; }
+    nav { display: flex; gap: .6rem; margin: 1.2rem 0; }
+    button, input, select { font: inherit; border-radius: .35rem; border: 1px solid #555; padding: .65rem .8rem; }
+    button { color: #fff; background: #263d55; cursor: pointer; }
+    button:hover { background: #345675; }
+    input, select { color: #fff; background: #222; }
+    #query { flex: 1; min-width: 12rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .8rem; }
+    .card { display: flex; flex-direction: column; min-height: 210px; padding: .75rem; background: #202020; border-radius: .5rem; }
+    .card img { width: 100%; height: 125px; object-fit: cover; background: #111; border-radius: .3rem; }
+    .card h3 { font-size: 1rem; margin: .55rem 0 .2rem; overflow-wrap: anywhere; }
+    .card .muted { font-size: .85rem; }
+    .card-actions { display: flex; gap: .5rem; margin-top: auto; }
+    .card-actions button { flex: 1; }
+    section { margin: 1.5rem 0; }
+    .job { background: #202020; border-radius: .5rem; padding: .8rem; margin: .6rem 0; }
+    .job progress { width: 100%; height: 1rem; }
+    .job a { color: #8fc8ff; }
+    .error { color: #ff9a9a !important; }
+    .empty { color: #aaa; padding: 1rem 0; }
+    @media (max-width: 600px) { body { padding: .8rem; } nav { flex-wrap: wrap; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Webshare</h1>
+    <div class="muted">Search Webshare.cz and download files directly into your Jellyfin library.</div>
+    <div id="status" role="status" aria-live="polite">Connecting to Jellyfin…</div>
+
+    <nav>
+      <button id="openSettings" type="button">Webshare Settings</button>
+      <button id="backToJellyfin" type="button">Back to Jellyfin</button>
+    </nav>
+
+    <section id="downloadsSection">
+      <h2>Downloads</h2>
+      <div id="downloads"></div>
+    </section>
+
+    <section id="searchSection">
+      <form id="searchForm">
+        <nav>
+          <input id="query" type="search" placeholder="Search Webshare filenames" required />
+          <select id="sort" aria-label="Sort results">
+            <option value="rating">Relevance</option>
+            <option value="recent">Newest</option>
+            <option value="largest">Largest</option>
+            <option value="smallest">Smallest</option>
+          </select>
+          <button type="submit">Search</button>
+        </nav>
+      </form>
+      <div id="results" class="grid"></div>
+    </section>
+
+  </main>
+  <script>
+    (function loadWebshareApp() {
+      const appUrl = window.ApiClient && typeof window.ApiClient.getUrl === 'function'
+        ? window.ApiClient.getUrl('/Webshare/app.js')
+        : new URL('./app.js', window.location.href).toString();
+      const script = document.createElement('script');
+      script.src = appUrl;
+      document.body.appendChild(script);
+    })();
+  </script>
+</body>
+</html>
